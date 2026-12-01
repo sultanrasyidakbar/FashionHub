@@ -26,6 +26,8 @@ npm run seed                # admin@fashionhub.com / Admin123 + 4 kategori + 6 p
 npm start                   # http://localhost:3000
 ```
 
+Jika database sudah ada, jalankan kembali `npm run db:init` untuk membuat tabel riwayat pesanan.
+
 Memindahkan data dari database MySQL lama:
 
 ```bash
@@ -48,10 +50,27 @@ Tambahkan di `android/app/src/main/AndroidManifest.xml`:
 - sebelum `<application>`: `<uses-permission android:name="android.permission.INTERNET"/>`
 - pada tag `<application ...>`: `android:usesCleartextTraffic="true"`
 
-Ubah `baseUrl` di `lib/api.dart` (emulator: `10.0.2.2`; HP fisik: IP laptop).
+Alamat API default `10.0.2.2` hanya berfungsi di emulator Android. Untuk HP fisik
+yang mengakses backend lokal, sambungkan HP dan laptop ke Wi-Fi yang sama, pastikan
+backend sedang berjalan (`npm start`), lalu jalankan Flutter dengan IP LAN laptop:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://192.168.1.10:3000
+```
+
+Ganti `192.168.1.10` dengan IP laptop (lihat `ipconfig` di Windows). Jika backend
+sudah di-deploy, gunakan URL HTTPS backend:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://<domain-backend>
+```
+
+Untuk APK release, gunakan define yang sama saat build, misalnya
+`flutter build apk --dart-define=API_BASE_URL=https://<domain-backend>`.
+Jangan gunakan `localhost` atau `10.0.2.2` di HP fisik.
 
 ## Struktur Aplikasi Flutter
-`lib/screens/`: splash, auth (login/register), main_shell (bottom nav), dashboard_tab, products_tab, categories_tab, profile_tab, product_detail_screen, product_form_screen.
+`lib/screens/`: splash, auth (login/register), main_shell (bottom nav), dashboard_tab, products_tab, categories_tab, profile_tab, order_history_screen, product_detail_screen, product_form_screen.
 
 ## Role & Hak Akses
 | Aksi | admin | user |
@@ -59,6 +78,7 @@ Ubah `baseUrl` di `lib/api.dart` (emulator: `10.0.2.2`; HP fisik: IP laptop).
 | Lihat produk & kategori | ✔ | ✔ |
 | Tambah/ubah/hapus produk + upload gambar | ✔ | ✘ (403) |
 | CRUD kategori | ✔ | ✘ (403) |
+| Membeli produk & melihat riwayat pesanan | ✘ | ✔ |
 
 Register hanya membuat role `user`; admin dibuat lewat seed (mencegah privilege escalation). Pada database lama yang masih memakai role `kasir`, jalankan sekali `database/migrations/001_replace_kasir_with_user.sql`.
 
@@ -76,6 +96,8 @@ Semua respons: `{ "success": bool, "message": str, "data": ..., "errors": [...]?
 | POST/PUT/DELETE | /api/categories[/:id] | admin | 201/200, 404, 409 (masih dipakai), 422, 403 |
 | GET | /api/products?search=&category_id= | login | 200 |
 | GET | /api/products/:id | login | 200, 404 |
+| POST | /api/products/:id/purchase | user | 200, 404, 409 (stok habis); otomatis mengurangi stok dan mencatat pesanan |
+| GET | /api/orders | user | Riwayat pesanan user yang login |
 | POST | /api/products (multipart, field `image`) | admin | 201, 403, 413 (>2MB), 400 (tipe), 422 |
 | PUT | /api/products/:id (multipart) | admin | 200, 403, 404, 422 |
 | DELETE | /api/products/:id | admin | 200, 404, 403 |
@@ -85,6 +107,7 @@ Upload: hanya JPG/PNG/WEBP, maks 2 MB (divalidasi di backend), lalu diunggah ke 
 ## Checklist Kriteria
 - Backend: HTTP method & status code sesuai, JSON konsisten, CRUD `categories`↔`products`, bcrypt hash, JWT, middleware `authenticate` + `authorize(role)`, upload tervalidasi, express-validator + error handler global, semua data dari PostgreSQL.
 - Mobile: splash, login/register (dengan konfirmasi password), dashboard, bottom navigation (Beranda, Produk, Kategori, Profil), produk tampilan grid + pencarian + filter, list & detail, tambah, edit, hapus dengan dialog konfirmasi, upload gambar (galeri/kamera), tampil gambar, tombol hapus & menu kategori hanya untuk admin, SnackBar sukses/gagal.
+- Riwayat pesanan user tersedia melalui menu Profil dan menyimpan nama serta harga produk saat transaksi.
 - Nilai tambah: pencarian, filter kategori, ringkasan stok menipis, pull-to-refresh.
 
 ## Contoh uji cepat (curl)
