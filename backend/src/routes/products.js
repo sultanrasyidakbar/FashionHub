@@ -44,7 +44,7 @@ router.post('/:id/purchase', authenticate, authorize('user'), idRule, wrap(async
   const conn = await db.transaction();
   try {
     const { rows } = await conn.query(
-      'SELECT stock FROM products WHERE id=$1 FOR UPDATE',
+      'SELECT name, price, stock FROM products WHERE id=$1 FOR UPDATE',
       [req.params.id],
     );
     if (!rows[0]) {
@@ -55,12 +55,24 @@ router.post('/:id/purchase', authenticate, authorize('user'), idRule, wrap(async
       await conn.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'Stok produk habis' });
     }
+    const order = await conn.query(
+      'INSERT INTO orders (user_id, total_amount) VALUES ($1,$2) RETURNING id',
+      [req.user.id, rows[0].price],
+    );
+    await conn.query(
+      'INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity) VALUES ($1,$2,$3,$4,1)',
+      [order.rows[0].id, req.params.id, rows[0].name, rows[0].price],
+    );
     await conn.query('UPDATE products SET stock=stock-1 WHERE id=$1', [req.params.id]);
     await conn.query('COMMIT');
     res.json({
       success: true,
       message: 'Produk berhasil dibeli',
-      data: { stock: rows[0].stock - 1 },
+      data: {
+        order_id: order.rows[0].id,
+        total_amount: Number(rows[0].price),
+        stock: rows[0].stock - 1,
+      },
     });
   } catch (e) {
     await conn.query('ROLLBACK').catch(() => {});

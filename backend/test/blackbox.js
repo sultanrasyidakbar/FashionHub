@@ -26,6 +26,7 @@ const PASS = 'Test12345';
 const results = [];
 let token = { user: null, admin: null };
 const created = { users: [], products: [], categories: [] };
+let purchasedOrderId;
 
 async function req(method, path, { token: tk, body, form, raw } = {}) {
   const headers = {};
@@ -169,6 +170,18 @@ function pngBuffer(size = 1024) {
 
   const loginAdmin = await req('POST', '/api/auth/login', { body: { email: EMAIL_ADMIN, password: PASS } });
   token.admin = loginAdmin.json?.data?.token || null;
+
+  await step('TC-19A', 'Riwayat pesanan', 'Membuka riwayat tanpa token', 401,
+    async () => ({ status: (await req('GET', '/api/orders')).status }));
+
+  await step('TC-19B', 'Riwayat pesanan', 'Riwayat user baru masih kosong', 200,
+    async () => {
+      const r = await req('GET', '/api/orders', { token: token.user });
+      return { status: r.status === 200 && Array.isArray(r.json?.data) && r.json.data.length === 0 ? 200 : 500 };
+    });
+
+  await step('TC-19C', 'Riwayat pesanan', 'Admin tidak dapat membuka riwayat user', 403,
+    async () => ({ status: (await req('GET', '/api/orders', { token: token.admin })).status }));
 
   await step('TC-20', 'Kategori', 'Menambah kategori sebagai user biasa', 403,
     async () => ({ status: (await req('POST', '/api/categories',
@@ -315,7 +328,22 @@ function pngBuffer(size = 1024) {
     async () => {
       const r = await req('POST', `/api/products/${created.products[0]}/purchase`, { token: token.user });
       const sisa = r.json?.data?.stock;
-      return { status: r.status, extra: sisa !== undefined ? `stok sisa ${sisa}` : '' };
+      purchasedOrderId = r.json?.data?.order_id;
+      return {
+        status: r.status === 200 && purchasedOrderId ? 200 : 500,
+        extra: sisa !== undefined ? `stok sisa ${sisa}` : '',
+      };
+    });
+
+  await step('TC-42A', 'Riwayat pesanan', 'Pembelian tersimpan di riwayat user', 200,
+    async () => {
+      const r = await req('GET', '/api/orders', { token: token.user });
+      const order = r.json?.data?.find(item => item.id === purchasedOrderId);
+      const item = order?.items?.[0];
+      return {
+        status: r.status === 200 && item?.product_name === `Uji Produk ${STAMP} Edit`
+          && Number(item?.unit_price) === 175000 ? 200 : 500,
+      };
     });
 
   await step('TC-43', 'Pembelian', 'Admin mencoba membeli produk', 403,
@@ -367,6 +395,17 @@ function pngBuffer(size = 1024) {
       const target = created.products.shift();
       return { status: (await req('DELETE', `/api/products/${target}`,
         { token: token.admin })).status };
+    });
+
+  await step('TC-50A', 'Riwayat pesanan', 'Riwayat tetap utuh setelah produk dihapus', 200,
+    async () => {
+      const r = await req('GET', '/api/orders', { token: token.user });
+      const order = r.json?.data?.find(item => item.id === purchasedOrderId);
+      const item = order?.items?.[0];
+      return {
+        status: r.status === 200 && item?.product_id === null
+          && item?.product_name === `Uji Produk ${STAMP} Edit` ? 200 : 500,
+      };
     });
 
   await step('TC-51', 'Produk', 'Menghapus produk yang tidak ada', 404,

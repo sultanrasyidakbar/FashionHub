@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../utils.dart';
 import 'auth_screens.dart';
+import 'order_history_screen.dart';
 
 class ProfileTab extends StatefulWidget {
   const ProfileTab({super.key});
@@ -125,6 +126,19 @@ class _ProfileTabState extends State<ProfileTab> {
           decoration: cardBox(),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
+            if (!Api.isAdmin) ...[
+              _item(
+                Icons.receipt_long_outlined,
+                'Riwayat Pesanan',
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const OrderHistoryScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+            ],
             _item(Icons.badge_outlined, 'Ubah Nama', _editName),
             const Divider(height: 1),
             _item(Icons.lock_outline, 'Ubah Password', _changePassword),

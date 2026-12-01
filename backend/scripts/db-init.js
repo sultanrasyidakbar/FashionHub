@@ -26,7 +26,9 @@ const SCHEMA = path.join(__dirname, '..', '..', 'database', 'schema.postgres.sql
   const [counts] = await db.query(`SELECT 'roles' AS t, COUNT(*) FROM roles
     UNION ALL SELECT 'users', COUNT(*) FROM users
     UNION ALL SELECT 'categories', COUNT(*) FROM categories
-    UNION ALL SELECT 'products', COUNT(*) FROM products`);
+    UNION ALL SELECT 'products', COUNT(*) FROM products
+    UNION ALL SELECT 'orders', COUNT(*) FROM orders
+    UNION ALL SELECT 'order_items', COUNT(*) FROM order_items`);
   for (const row of counts) console.log(`  ${row.t}: ${row.count} baris`);
 
   if (process.argv.includes('--seed')) {

@@ -15,12 +15,12 @@ class ApiException implements Exception {
 }
 
 class Api {
-  // Bisa diarahkan saat build, misalnya:
-  // flutter build web --dart-define=API_BASE_URL=https://fashionhub-api.vercel.app
+  // Set saat run/build untuk HP fisik (IP laptop) atau backend production:
+  // --dart-define=API_BASE_URL=https://fashionhub-api.vercel.app
   static const String _override = String.fromEnvironment('API_BASE_URL');
 
-  // Android emulator reaches the host through 10.0.2.2; web/desktop use localhost.
-  // On a physical Android device, replace this with the laptop's LAN IP.
+  // Android emulator reaches the host through 10.0.2.2; physical devices need
+  // API_BASE_URL set to the laptop's LAN IP or the deployed backend URL.
   static String get baseUrl => _override.isNotEmpty
       ? _override
       : defaultTargetPlatform == TargetPlatform.android && !kIsWeb
@@ -161,6 +161,13 @@ class Api {
       body: jsonEncode({'current_password': current, 'new_password': next}),
     ),
   );
+
+  static Future<List<Map<String, dynamic>>> orders() async {
+    final d = await _run(
+      () => http.get(_u('/api/orders'), headers: _headers),
+    );
+    return List<Map<String, dynamic>>.from(d);
+  }
 
   // ---------- Categories ----------
   static Future<List<Map<String, dynamic>>> categories() async {
